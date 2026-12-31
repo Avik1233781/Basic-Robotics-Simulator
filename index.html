@@ -1,0 +1,2447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEC Robotics Virtual Lab Simulator</title>
+  <style>
+    :root {
+      --bg-app: #0b0f14;
+      --bg-panel: #111821;
+      --bg-panel-alt: #161f2c;
+      --bg-canvas: #0e141c;
+      --border: #243041;
+      --border-strong: #33435a;
+      --text: #e6edf3;
+      --text-muted: #8b9bb0;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --arduino-teal: #007a87;
+      --arduino-dark: #005b66;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', 'Courier New', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg-app);
+      color: var(--text);
+      font-family: var(--font-sans);
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100%;
+    }
+
+    /* TOP HEADER */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #0ea5e9, #007a87);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 14px;
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(14, 165, 233, 0.35);
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-panel-alt);
+      color: var(--text-muted);
+    }
+
+    .badge .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    .badge.ok { color: #86efac; border-color: rgba(34, 197, 94, 0.4); background: rgba(34, 197, 94, 0.1); }
+    .badge.ok .dot { background: var(--success); box-shadow: 0 0 8px var(--success); }
+
+    .badge.running { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.12); }
+    .badge.running .dot { background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: pulseDot 1s infinite; }
+
+    .badge.err { color: #fca5a5; border-color: rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.1); }
+    .badge.err .dot { background: var(--danger); }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    /* EXPERIMENT SELECTOR STRIP */
+    .exp-strip {
+      display: flex;
+      gap: 6px;
+      padding: 8px 14px;
+      background: #0d131b;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+
+    .exp-btn {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .exp-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+      background: var(--bg-panel-alt);
+    }
+
+    .exp-btn.active {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.2), rgba(0, 122, 135, 0.25));
+      border-color: var(--accent);
+      color: #fff;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
+    }
+    /* MAIN WORKSPACE - FULL WIDTH CANVAS + SLIDE-OVER CODE PANEL */
+    .workspace {
+      display: block;
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* LEFT: CANVAS AREA (FULL SCREEN) */
+    .canvas-pane {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-canvas);
+      min-height: 0;
+      position: relative;
+    }
+    /* RIGHT: SLIDE-OVER CODE / MANUAL DRAWER */
+    .side-pane {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: min(460px, 92vw);
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-panel);
+      border-left: 2px solid var(--border-strong);
+      box-shadow: -12px 0 32px rgba(0, 0, 0, 0.55);
+      transform: translateX(100%);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 30;
+      min-height: 0;
+    }
+    .side-pane.open {
+      transform: translateX(0);
+    }
+
+    .drawer-close-btn {
+      padding: 8px 12px;
+      background: #0d131b;
+      border: none;
+      border-left: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .drawer-close-btn:hover {
+      color: #fff;
+      background: #1e293b;
+    }
+
+    .tool-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-panel-alt);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover { background: #1e2a3b; border-color: #4b607c; }
+    .btn:active { transform: translateY(1px); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    .btn-primary:hover { background: linear-gradient(135deg, #0369a1, #0284c7); }
+
+    .btn-success {
+      background: linear-gradient(135deg, #16a34a, #22c55e);
+      border-color: #4ade80;
+      color: #052e16;
+    }
+    .btn-success:hover { filter: brightness(1.06); }
+
+    .btn-danger {
+      background: linear-gradient(135deg, #b91c1c, #ef4444);
+      border-color: #f87171;
+      color: #fff;
+    }
+    .btn-danger:hover { filter: brightness(1.08); }
+
+    /* PROMINENT RUN / STOP SIMULATION BUTTONS */
+    .btn-run-lg {
+      padding: 10px 22px;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      border-radius: 10px;
+      border: 2px solid #86efac;
+      background: linear-gradient(135deg, #16a34a, #22c55e, #4ade80);
+      color: #052e16;
+      box-shadow: 0 0 18px rgba(34, 197, 94, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+    .btn-run-lg:hover {
+      transform: translateY(-1px) scale(1.03);
+      filter: brightness(1.08);
+      box-shadow: 0 0 26px rgba(34, 197, 94, 0.78), 0 6px 16px rgba(0, 0, 0, 0.45);
+    }
+    .btn-run-lg.pulse-ready {
+      animation: runPulse 1.8s ease-in-out infinite;
+    }
+    @keyframes runPulse {
+      0%, 100% { box-shadow: 0 0 16px rgba(34, 197, 94, 0.5), 0 4px 12px rgba(0, 0, 0, 0.35); }
+      50% { box-shadow: 0 0 28px rgba(74, 222, 128, 0.9), 0 4px 16px rgba(0, 0, 0, 0.45); }
+    }
+
+    .btn-stop-lg {
+      padding: 10px 22px;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      border-radius: 10px;
+      border: 2px solid #fca5a5;
+      background: linear-gradient(135deg, #b91c1c, #ef4444, #f87171);
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+    .btn-stop-lg:hover {
+      transform: translateY(-1px) scale(1.03);
+      filter: brightness(1.08);
+      box-shadow: 0 0 26px rgba(239, 68, 68, 0.78), 0 6px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    .btn-tool-clear {
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      border-radius: 9px;
+    }
+
+    .canvas-fab-wrap {
+      position: absolute;
+      bottom: 14px;
+      right: 14px;
+      z-index: 15;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .color-swatch {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    .color-swatch:hover { transform: scale(1.12); }
+    .color-swatch.active { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,0.25); }
+
+    .svg-wrap {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      background-image:
+        radial-gradient(circle, rgba(148, 163, 184, 0.14) 1px, transparent 1px);
+      background-size: 20px 20px;
+      overflow: hidden;
+    }
+
+    svg#labSvg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      user-select: none;
+    }
+
+    .wire-hint {
+      position: absolute;
+      bottom: 10px;
+      left: 12px;
+      padding: 5px 10px;
+      border-radius: 7px;
+      background: rgba(17, 24, 33, 0.9);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .distance-bar {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+      background: #101926;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .distance-bar.visible { display: flex; }
+    .distance-bar input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .dist-val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--accent);
+      min-width: 58px;
+      text-align: right;
+    }
+
+    /* RIGHT: CODE / MANUAL TABS */
+    .side-pane {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-panel);
+      min-height: 0;
+    }
+
+    .side-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      background: #0d131b;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 10px 12px;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      background: var(--bg-panel);
+    }
+
+    .tab-content {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .tab-content.active { display: flex; }
+
+    .editor-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-panel-alt);
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .file-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    textarea#codeEditor {
+      flex: 1;
+      width: 100%;
+      background: #0b1017;
+      color: #d6e2f0;
+      border: none;
+      outline: none;
+      padding: 14px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.55;
+      resize: none;
+      tab-size: 2;
+    }
+
+    .manual-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .manual-scroll h2 {
+      font-size: 16px;
+      color: #fff;
+      margin-bottom: 6px;
+    }
+
+    .manual-scroll h3 {
+      font-size: 13px;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin: 14px 0 6px;
+    }
+
+    .manual-card {
+      background: var(--bg-panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .manual-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .manual-table th, .manual-table td {
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+      text-align: left;
+    }
+    .manual-table th {
+      background: #0d131b;
+      color: var(--text-muted);
+    }
+
+    .formula-box {
+      display: inline-block;
+      margin: 6px 0;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: #0b1017;
+      border: 1px solid var(--border-strong);
+      font-family: var(--font-mono);
+      color: #7dd3fc;
+      font-size: 13px;
+    }
+
+    /* STEP-BY-STEP WIRING GUIDE */
+    .step-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .step-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      background: #0b1017;
+      border: 1px solid var(--border);
+      transition: all 0.2s ease;
+    }
+    .step-item.done {
+      border-color: rgba(34, 197, 94, 0.5);
+      background: rgba(34, 197, 94, 0.08);
+    }
+    .step-item.active-step {
+      border-color: rgba(56, 189, 248, 0.75);
+      background: rgba(56, 189, 248, 0.1);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
+    }
+    .step-pin-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+    .step-arrow {
+      color: var(--accent);
+      font-weight: 800;
+    }
+    .step-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+      background: var(--bg-panel-alt);
+      border: 1px solid var(--border-strong);
+      color: var(--accent);
+    }
+    .step-item.done .step-num {
+      background: #22c55e;
+      border-color: #86efac;
+      color: #052e16;
+    }
+    .step-text {
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text);
+    }
+    .step-text code {
+      font-family: var(--font-mono);
+      color: #fbbf24;
+      background: rgba(251, 191, 36, 0.1);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    .step-wire-badge {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: middle;
+      border: 1px solid rgba(255,255,255,0.5);
+    }
+
+    /* SERIAL MONITOR */
+    .serial-dock {
+      height: 135px;
+      background: #090d12;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .serial-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 12px;
+      background: #111821;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.4px;
+    }
+
+    .serial-log {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+
+    .log-line { margin-bottom: 2px; }
+    .log-time { color: #64748b; margin-right: 6px; }
+    .log-ok { color: #4ade80; }
+    .log-err { color: #f87171; }
+    .log-info { color: #38bdf8; }
+    .log-warn { color: #fbbf24; }
+
+    /* SVG PIN INTERACTION */
+    .pin-hotspot {
+      cursor: grab;
+      transition: r 0.12s ease, stroke 0.12s ease, filter 0.12s ease;
+    }
+    .pin-hotspot:active {
+      cursor: grabbing;
+    }
+    .pin-hotspot:hover {
+      stroke: #fff;
+      stroke-width: 2.5;
+      filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.75));
+    }
+    .pin-selected {
+      stroke: #38bdf8 !important;
+      stroke-width: 3 !important;
+      filter: drop-shadow(0 0 8px #38bdf8);
+    }
+    .pin-snap-target {
+      stroke: #4ade80 !important;
+      stroke-width: 3.5 !important;
+      filter: drop-shadow(0 0 12px #22c55e) !important;
+    }
+    .pin-correct {
+      stroke: #22c55e !important;
+      stroke-width: 2.5 !important;
+      filter: drop-shadow(0 0 8px rgba(34, 197, 94, 0.85));
+    }
+    .pin-wrong {
+      stroke: #ef4444 !important;
+      stroke-width: 2.5 !important;
+      filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.85));
+    }
+
+    /* Thick Glossy Insulated Among Us Wires */
+    .wire-shadow {
+      fill: none;
+      stroke: rgba(0, 0, 0, 0.45);
+      stroke-width: 11;
+      stroke-linecap: round;
+      pointer-events: none;
+    }
+    .wire-path {
+      fill: none;
+      stroke-width: 8.5;
+      stroke-linecap: round;
+      cursor: pointer;
+      transition: opacity 0.15s ease, stroke-width 0.15s ease;
+    }
+    .wire-highlight {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.38);
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      pointer-events: none;
+    }
+    .wire-group:hover .wire-path {
+      opacity: 0.78;
+      stroke-width: 10;
+    }
+    .wire-group:hover .wire-unplug {
+      opacity: 1;
+      transform: scale(1.1);
+    }
+    .wire-unplug {
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    /* Compact Fix Wiring Progress Bar */
+    .wiring-progress-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 12px;
+      background: #0d141e;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      flex-wrap: wrap;
+    }
+    .wiring-progress-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-muted);
+    }
+    .wiring-dots {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .wiring-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #1e293b;
+      border: 1.5px solid #475569;
+      transition: all 0.2s ease;
+    }
+    .wiring-dot.connected {
+      background: #22c55e;
+      border-color: #86efac;
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.85);
+    }
+    .circuit-ready-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(74, 222, 128, 0.55);
+      color: #86efac;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    @keyframes sparkBurst {
+      0% { transform: scale(0.4); opacity: 1; }
+      100% { transform: scale(2.2); opacity: 0; }
+    }
+    .spark-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: sparkBurst 0.42s ease-out forwards;
+      pointer-events: none;
+    }
+
+    @keyframes canvasShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-5px); }
+      40% { transform: translateX(5px); }
+      60% { transform: translateX(-3px); }
+      80% { transform: translateX(3px); }
+    }
+    .shake-wrong {
+      animation: canvasShake 0.32s ease;
+    }
+
+    .servo-arm {
+      transform-origin: 500px 210px;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes sonarExpand {
+      0% { transform: scale(0.3); opacity: 0.9; }
+      100% { transform: scale(1.8); opacity: 0; }
+    }
+    .sonar-ring {
+      transform-origin: 485px 120px;
+      animation: sonarExpand 1.2s ease-out infinite;
+    }
+
+    /* TOAST */
+    .toast {
+      position: fixed;
+      top: 64px;
+      right: 18px;
+      padding: 10px 14px;
+      border-radius: 9px;
+      background: #16202e;
+      border: 1px solid var(--border-strong);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.45);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-8px);
+      transition: all 0.2s ease;
+      z-index: 100;
+      max-width: 340px;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.ok { border-color: var(--success); }
+    .toast.err { border-color: var(--danger); }
+
+    @media (max-width: 960px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1.15fr 1fr;
+      }
+      .canvas-pane {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- HEADER -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">RL</div>
+        <div>
+          <div class="brand-title">SEC Robotics Virtual Lab Simulator</div>
+          <div class="brand-sub">Arduino UNO Workbench • Ramakrishna Mission Residential College (Autonomous), Narendrapur</div>
+        </div>
+      </div>
+      <div class="topbar-controls">
+        <span id="statusBadge" class="badge"><span class="dot"></span><span id="statusText">Idle</span></span>
+        <button class="btn btn-primary btn-tool-clear" id="btnTogglePanel" onclick="toggleSidePanel()">&#128221; Code &amp; Guide</button>
+        <button class="btn btn-tool-clear" id="btnCheckWiring" onclick="checkWiring()">✓ Verify Wiring</button>
+        <button class="btn btn-primary btn-tool-clear" id="btnAutoWire" onclick="autoWire()">⚡ Auto-Wire</button>
+        <button class="btn btn-run-lg pulse-ready" id="btnRun" onclick="startSimulation()">▶ RUN SIMULATION</button>
+        <button class="btn btn-stop-lg" id="btnStop" onclick="stopSimulation()" style="display:none;">■ STOP</button>
+      </div>
+    </header>
+
+    <!-- EXPERIMENT SELECTOR -->
+    <nav class="exp-strip" id="expStrip"></nav>
+
+    <!-- MAIN WORKSPACE -->
+    <main class="workspace">
+      <!-- LEFT: WIRING CANVAS -->
+      <section class="canvas-pane">
+        <div class="canvas-toolbar">
+          <div class="tool-group">
+            <span style="font-size:11px; color:var(--text-muted); font-weight:600; margin-right:4px;">WIRE:</span>
+            <div class="color-swatch active" style="background:#ef4444;" data-color="#ef4444" title="Red"></div>
+            <div class="color-swatch" style="background:#1f2937;" data-color="#1f2937" title="Black"></div>
+            <div class="color-swatch" style="background:#22c55e;" data-color="#22c55e" title="Green"></div>
+            <div class="color-swatch" style="background:#3b82f6;" data-color="#3b82f6" title="Blue"></div>
+            <div class="color-swatch" style="background:#eab308;" data-color="#eab308" title="Yellow"></div>
+            <div class="color-swatch" style="background:#f97316;" data-color="#f97316" title="Orange"></div>
+          </div>
+          <div class="tool-group">
+            <button class="btn" id="btnMute" onclick="toggleMute()" title="Toggle snap sound">🔊 Sound On</button>
+            <button class="btn" id="btnUndo" onclick="undoWire()" title="Undo last wire (Ctrl+Z)" disabled>↩ Undo</button>
+            <button class="btn" onclick="clearWires()">Clear Wires</button>
+          </div>
+        </div>
+
+        <!-- COMPACT FIX WIRING PROGRESS BAR -->
+        <div class="wiring-progress-bar" id="wiringProgressBar">
+          <div class="wiring-progress-left">
+            <span style="color:#e2e8f0;">FIX WIRING:</span>
+            <span id="wiringCountText" style="color:var(--accent); font-family:var(--font-mono);">0 / 0 WIRES CONNECTED</span>
+            <div class="wiring-dots" id="wiringDots"></div>
+          </div>
+          <span id="circuitReadyPill" class="circuit-ready-pill" style="display:none;">● CIRCUIT READY</span>
+        </div>
+
+        <div class="svg-wrap" id="svgWrap">
+          <svg id="labSvg" viewBox="0 0 920 460" preserveAspectRatio="xMidYMid meet"></svg>
+          <div class="wire-hint" id="wireHint">Drag from any pin terminal to pull out an insulated wire &amp; snap it into the matching socket! (Click a wire to unplug)</div>
+        </div>
+
+        <div class="distance-bar" id="distanceBar">
+          <span style="font-weight:700; color:#e2e8f0;">Obstacle Distance:</span>
+          <input type="range" id="distanceSlider" min="2" max="100" value="30" oninput="onDistanceChange(this.value)" />
+          <span class="dist-val" id="distanceReadout">30 cm</span>
+        </div>
+      </section>
+
+      <!-- RIGHT: SLIDE-OVER CODE EDITOR & LAB MANUAL -->
+      <section class="side-pane" id="sidePane">
+        <div class="side-tabs">
+          <button class="tab-btn active" onclick="switchTab('code', this)">Arduino Sketch</button>
+          <button class="tab-btn" onclick="switchTab('manual', this)">Lab Manual &amp; Theory</button>
+          <button class="drawer-close-btn" onclick="toggleSidePanel()" title="Hide Panel">✕</button>
+        </div>
+
+        <div class="tab-content active" id="tab-code">
+          <div class="editor-toolbar">
+            <span class="file-label" id="sketchFilename">exp1_internal_led.ino</span>
+            <button class="btn" onclick="resetCode()">Reset Sketch</button>
+          </div>
+          <textarea id="codeEditor" spellcheck="false"></textarea>
+        </div>
+
+        <div class="tab-content" id="tab-manual">
+          <div class="manual-scroll" id="manualContent"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- SERIAL MONITOR -->
+    <footer class="serial-dock">
+      <div class="serial-header">
+        <span>SERIAL MONITOR (9600 BAUD) &amp; SYSTEM LOG</span>
+        <button class="btn" style="padding:3px 8px; font-size:11px;" onclick="clearSerial()">Clear</button>
+      </div>
+      <div class="serial-log" id="serialLog"></div>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // =========================================================
+    // EXPERIMENT DEFINITIONS (Avik Makal - SEC Robotics Manual)
+    // =========================================================
+    const EXPERIMENTS = [
+      {
+        id: 1,
+        short: "Exp 1: Internal LED",
+        title: "Experiment 1: Internal LED Blinking",
+        file: "exp1_internal_led.ino",
+        aim: "To write and upload an Arduino sketch to toggle the onboard built-in LED ('L') of the Arduino UNO board at fixed time intervals (1 second ON, 1 second OFF).",
+        components: ["Arduino UNO (ATmega328P with built-in LED 'L' on Pin 13)"],
+        connectionsTable: [
+          ["Built-in LED 'L' (Anode)", "Digital Pin 13 (LED_BUILTIN)", "Hardwired internally with series resistor"]
+        ],
+        theory: "The Arduino UNO features an onboard surface-mount LED labeled 'L' directly wired to digital pin 13 through an internal series resistor. In setup(), pinMode(LED_BUILTIN, OUTPUT) configures it as an output. In loop(), digitalWrite() drives it HIGH (5V) for 1000 ms and LOW (0V) for 1000 ms repeatedly.",
+        formula: null,
+        output: "The built-in LED ('L') on the Arduino UNO board blinks continuously: ON for 1 second, OFF for 1 second.",
+        hasUltrasonic: false,
+        hasServo: false,
+        requiredWires: [],
+        code: `void setup() {
+  pinMode(LED_BUILTIN, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(LED_BUILTIN, HIGH);
+  delay(1000);
+  digitalWrite(LED_BUILTIN, LOW);
+  delay(1000);
+}`
+      },
+      {
+        id: 2,
+        short: "Exp 2: External LED",
+        title: "Experiment 2: External LED Blinking",
+        file: "exp2_external_led.ino",
+        aim: "To interface an external Light Emitting Diode (LED) with digital pin 11 of the Arduino UNO through a 220Ω resistor and blink it continuously at a 1.5-second interval.",
+        components: ["Arduino UNO", "Breadboard", "Red LED", "220Ω Resistor", "Jumper Wires"],
+        connectionsTable: [
+          ["Arduino D11", "LED1 Anode (+) via 220Ω Resistor", "Signal (5V)"],
+          ["LED1 Cathode (-)", "Arduino GND", "Ground (0V)"]
+        ],
+        theory: "Standard LEDs operate at ~2V–3V forward voltage and ~20mA current. Connecting directly to 5V would damage the junction, so a 220Ω current-limiting resistor is placed in series. Digital pin 11 toggles HIGH for 1500 ms and LOW for 1500 ms.",
+        formula: null,
+        output: "The external red LED connected to digital pin 11 blinks continuously with a 1.5-second ON/OFF interval.",
+        hasUltrasonic: false,
+        hasServo: false,
+        requiredWires: [
+          { from: "D11", to: "LED1_A", color: "#22c55e", label: "Connect Arduino D11 to the 220Ω Resistor (+ Anode) of the Red LED" },
+          { from: "GND", to: "LED1_C", color: "#1f2937", label: "Connect Arduino GND to the Red LED (- Cathode)" }
+        ],
+        code: `int led = 11;
+
+void setup() {
+  pinMode(led, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(led, HIGH);
+  delay(1500);
+  digitalWrite(led, LOW);
+  delay(1500);
+}`
+      },
+      {
+        id: 3,
+        short: "Exp 3: 3 LEDs Sequence",
+        title: "Experiment 3: Three LEDs Sequential Blinking",
+        file: "exp3_three_leds.ino",
+        aim: "To control three external LEDs connected to digital pins 8, 9, and 10 of the Arduino UNO in a sequential running-light pattern.",
+        components: ["Arduino UNO", "Breadboard", "3x LEDs (Green, Yellow, Red)", "3x 220Ω Resistors", "Jumper Wires"],
+        connectionsTable: [
+          ["Arduino D8", "Green LED (LED1) Anode (+) via 220Ω", "LED 1"],
+          ["Arduino D9", "Yellow LED (LED2) Anode (+) via 220Ω", "LED 2"],
+          ["Arduino D10", "Red LED (LED3) Anode (+) via 220Ω", "LED 3"],
+          ["All Cathodes (-)", "Arduino GND", "Common Ground"]
+        ],
+        theory: "Multi-pin digital addressing enables sequential actuation. Each LED has its own 220Ω resistor. The loop() turns LED 1 ON for 500 ms, turns it OFF, then LED 2 ON for 500 ms, OFF, then LED 3 ON for 500 ms, OFF in a continuous cycle.",
+        formula: null,
+        output: "Green (D8), Yellow (D9), and Red (D10) LEDs glow one after another for 500 ms each in a running pattern.",
+        hasUltrasonic: false,
+        hasServo: false,
+        requiredWires: [
+          { from: "D8", to: "LED1_A", color: "#22c55e", label: "Connect Arduino D8 to the 220Ω Resistor (+ Anode) of Green LED" },
+          { from: "D9", to: "LED2_A", color: "#eab308", label: "Connect Arduino D9 to the 220Ω Resistor (+ Anode) of Yellow LED" },
+          { from: "D10", to: "LED3_A", color: "#ef4444", label: "Connect Arduino D10 to the 220Ω Resistor (+ Anode) of Red LED" },
+          { from: "GND", to: "GND_RAIL", color: "#1f2937", label: "Connect Arduino GND to the Breadboard Common GND (- Rail)" }
+        ],
+        code: `int led1 = 8;
+int led2 = 9;
+int led3 = 10;
+
+void setup() {
+  pinMode(led1, OUTPUT);
+  pinMode(led2, OUTPUT);
+  pinMode(led3, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(led1, HIGH);
+  delay(500);
+  digitalWrite(led1, LOW);
+  digitalWrite(led2, HIGH);
+  delay(500);
+  digitalWrite(led2, LOW);
+  digitalWrite(led3, HIGH);
+  delay(500);
+  digitalWrite(led3, LOW);
+}`
+      },
+      {
+        id: 4,
+        short: "Exp 4: Ultrasonic Sensor",
+        title: "Experiment 4: Ultrasonic Sensor Distance Measurement (HC-SR04)",
+        file: "exp4_ultrasonic.ino",
+        aim: "To measure the distance of target obstacles in centimeters using an HC-SR04 ultrasonic sensor and display real-time readings on the Serial Monitor.",
+        components: ["Arduino UNO", "HC-SR04 Ultrasonic Sensor", "Jumper Wires"],
+        connectionsTable: [
+          ["Arduino 5V", "HC-SR04 VCC", "Power"],
+          ["Arduino GND", "HC-SR04 GND", "Ground"],
+          ["Arduino D9", "HC-SR04 TRIG", "Trigger Pulse"],
+          ["Arduino D10", "HC-SR04 ECHO", "Echo Return"]
+        ],
+        theory: "The HC-SR04 emits an 8-cycle 40 kHz ultrasonic burst from TRIG upon receiving a 10 µs pulse. The sound reflects off an obstacle and returns to ECHO. Arduino measures the round-trip time with pulseIn() and computes distance using the speed of sound (0.034 cm/µs).",
+        formula: "d = (v × t) / 2   →   distance = (duration × 0.034) / 2",
+        output: "Distance readings in centimeters are printed continuously on the Serial Monitor every 500 ms.",
+        hasUltrasonic: true,
+        hasServo: false,
+        requiredWires: [
+          { from: "5V", to: "US_VCC", color: "#ef4444", label: "Connect Arduino 5V (+) to HC-SR04 VCC (+5V Power)" },
+          { from: "GND", to: "US_GND", color: "#1f2937", label: "Connect Arduino GND (-) to HC-SR04 GND (Ground)" },
+          { from: "D9", to: "US_TRIG", color: "#3b82f6", label: "Connect Arduino D9 to HC-SR04 TRIG (Trigger Input)" },
+          { from: "D10", to: "US_ECHO", color: "#eab308", label: "Connect Arduino D10 to HC-SR04 ECHO (Echo Output)" }
+        ],
+        code: `const int trigpin = 9;
+const int echopin = 10;
+int distance;
+long duration;
+
+void setup() {
+  pinMode(trigpin, OUTPUT);
+  pinMode(echopin, INPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  digitalWrite(trigpin, LOW);
+  delayMicroseconds(2);
+  digitalWrite(trigpin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigpin, LOW);
+  duration = pulseIn(echopin, HIGH);
+  distance = (duration * 0.034) / 2;
+  Serial.print("Distance: ");
+  Serial.print(distance);
+  Serial.println(" cm");
+  delay(500);
+}`
+      },
+      {
+        id: 5,
+        short: "Exp 5: LED + Ultrasonic",
+        title: "Experiment 5: LED + Ultrasonic Proximity Alert",
+        file: "exp5_proximity_alert.ino",
+        aim: "To build a proximity warning system that automatically lights an external LED when an object approaches within 10 cm of the HC-SR04 sensor.",
+        components: ["Arduino UNO", "HC-SR04 Sensor", "Red LED", "220Ω Resistor", "Breadboard", "Jumper Wires"],
+        connectionsTable: [
+          ["Arduino 5V", "HC-SR04 VCC", "Power"],
+          ["Arduino GND", "HC-SR04 GND & LED Cathode (-)", "Common Ground"],
+          ["Arduino D9", "HC-SR04 TRIG", "Trigger"],
+          ["Arduino D10", "HC-SR04 ECHO", "Echo"],
+          ["Arduino D8", "LED Anode (+) via 220Ω", "Warning LED"]
+        ],
+        theory: "Combines ultrasonic distance sensing with conditional logic. Inside loop(), if (distance <= 10 && duration > 0) drives D8 HIGH to light the warning LED. Otherwise, D8 is LOW. Useful for parking sensors and robotics collision alerts.",
+        formula: "d = (v × t) / 2   →   distance = (duration × 0.034) / 2",
+        output: "LED turns ON when obstacle distance ≤ 10 cm and turns OFF when farther away. Distance prints every 200 ms.",
+        hasUltrasonic: true,
+        hasServo: false,
+        requiredWires: [
+          { from: "5V", to: "US_VCC", color: "#ef4444", label: "Connect Arduino 5V (+) to HC-SR04 VCC (+5V Power)" },
+          { from: "GND", to: "US_GND", color: "#1f2937", label: "Connect Arduino GND (-) to HC-SR04 GND (Ground)" },
+          { from: "D9", to: "US_TRIG", color: "#3b82f6", label: "Connect Arduino D9 to HC-SR04 TRIG (Trigger Input)" },
+          { from: "D10", to: "US_ECHO", color: "#eab308", label: "Connect Arduino D10 to HC-SR04 ECHO (Echo Output)" },
+          { from: "D8", to: "LED1_A", color: "#22c55e", label: "Connect Arduino D8 to the 220Ω Resistor (+ Anode) of Alert LED" },
+          { from: "GND", to: "LED1_C", color: "#1f2937", label: "Connect Arduino GND (-) to the Alert LED (- Cathode)" }
+        ],
+        code: `int trigPin = 9;
+int echoPin = 10;
+int led = 8;
+long duration;
+float distance;
+
+void setup() {
+  pinMode(trigPin, OUTPUT);
+  pinMode(echoPin, INPUT);
+  pinMode(led, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  digitalWrite(trigPin, LOW);
+  delayMicroseconds(2);
+  digitalWrite(trigPin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+  duration = pulseIn(echoPin, HIGH);
+  distance = duration * 0.034 / 2;
+  Serial.print("Distance: ");
+  Serial.print(distance);
+  Serial.println(" cm");
+  if (distance <= 10 && duration > 0) {
+    digitalWrite(led, HIGH);
+  } else {
+    digitalWrite(led, LOW);
+  }
+  delay(200);
+}`
+      },
+      {
+        id: 6,
+        short: "Exp 6: Servo Motor",
+        title: "Experiment 6: Servo Motor Angular Control (SG90)",
+        file: "exp6_servo_control.ino",
+        aim: "To control the angular position of an SG90 micro servo motor using the Arduino <Servo.h> library, sweeping through 0°, 90°, and 180°.",
+        components: ["Arduino UNO", "SG90 Micro Servo Motor", "Jumper Wires"],
+        connectionsTable: [
+          ["Arduino D3 (PWM)", "SG90 Signal (Orange)", "PWM Control Signal"],
+          ["Arduino 5V", "SG90 VCC (Red)", "Power"],
+          ["Arduino GND", "SG90 GND (Brown)", "Ground"]
+        ],
+        theory: "A servo motor is a closed-loop rotary actuator containing a DC motor, gear train, potentiometer, and control board. Using PWM pulses (1 ms–2 ms every 20 ms) via <Servo.h>, the shaft rotates accurately to 0°, 90°, and 180°.",
+        formula: null,
+        output: "The SG90 servo horn rotates sequentially to 0°, 90°, and 180°, pausing 1000 ms at each angle.",
+        hasUltrasonic: false,
+        hasServo: true,
+        requiredWires: [
+          { from: "D3", to: "SRV_SIG", color: "#f97316", label: "Connect Arduino D3 (PWM) to SG90 Servo Signal (Orange Wire)" },
+          { from: "5V", to: "SRV_VCC", color: "#ef4444", label: "Connect Arduino 5V (+) to SG90 Servo VCC (Red Wire)" },
+          { from: "GND", to: "SRV_GND", color: "#1f2937", label: "Connect Arduino GND (-) to SG90 Servo GND (Brown Wire)" }
+        ],
+        code: `#include <Servo.h>
+int servopin = 3;
+Servo servo;
+
+void setup() {
+  servo.attach(servopin);
+}
+
+void loop() {
+  servo.write(0);
+  delay(1000);
+  servo.write(90);
+  delay(1000);
+  servo.write(180);
+  delay(1000);
+}`
+      },
+      {
+        id: 7,
+        short: "Exp 7: Ultrasonic + Servo",
+        title: "Experiment 7: Ultrasonic Sensor + Servo Motor System",
+        file: "exp7_ultrasonic_servo.ino",
+        aim: "To build an automated electromechanical scanning barrier that adjusts the SG90 servo angle based on real-time HC-SR04 obstacle distance.",
+        components: ["Arduino UNO", "HC-SR04 Ultrasonic Sensor", "SG90 Micro Servo Motor", "Jumper Wires"],
+        connectionsTable: [
+          ["Arduino 5V", "HC-SR04 VCC & SG90 VCC", "Shared 5V Power"],
+          ["Arduino GND", "HC-SR04 GND & SG90 GND", "Shared Ground"],
+          ["Arduino D9", "HC-SR04 TRIG", "Trigger"],
+          ["Arduino D10", "HC-SR04 ECHO", "Echo"],
+          ["Arduino D3 (PWM)", "SG90 Signal (Orange)", "Servo Control"]
+        ],
+        theory: "Integrates sensing and actuation into a closed-loop system. When obstacle distance is greater than 20 cm, the servo rests at 0° (open). When an object enters within 20 cm, the servo rotates to 90° (activated/barrier closed).",
+        formula: "d = (v × t) / 2   →   distance = (duration × 0.034) / 2",
+        output: "Servo holds 0° when distance > 20 cm and smoothly moves to 90° when distance ≤ 20 cm.",
+        hasUltrasonic: true,
+        hasServo: true,
+        requiredWires: [
+          { from: "5V", to: "US_VCC", color: "#ef4444", label: "Connect Arduino 5V (+) to HC-SR04 VCC (+5V Power)" },
+          { from: "GND", to: "US_GND", color: "#1f2937", label: "Connect Arduino GND (-) to HC-SR04 GND (Ground)" },
+          { from: "D9", to: "US_TRIG", color: "#3b82f6", label: "Connect Arduino D9 to HC-SR04 TRIG (Trigger Input)" },
+          { from: "D10", to: "US_ECHO", color: "#eab308", label: "Connect Arduino D10 to HC-SR04 ECHO (Echo Output)" },
+          { from: "D3", to: "SRV_SIG", color: "#f97316", label: "Connect Arduino D3 (PWM) to SG90 Servo Signal (Orange Wire)" },
+          { from: "5V", to: "SRV_VCC", color: "#ef4444", label: "Connect Arduino 5V (+) to SG90 Servo VCC (Red Wire)" },
+          { from: "GND", to: "SRV_GND", color: "#1f2937", label: "Connect Arduino GND (-) to SG90 Servo GND (Brown Wire)" }
+        ],
+        code: `#include <Servo.h>
+const int trigpin = 9;
+const int echopin = 10;
+Servo servo1;
+long duration;
+int distance;
+
+void setup() {
+  pinMode(trigpin, OUTPUT);
+  pinMode(echopin, INPUT);
+  servo1.attach(3);
+  Serial.begin(9600);
+  servo1.write(0);
+}
+
+void loop() {
+  digitalWrite(trigpin, LOW);
+  delayMicroseconds(2);
+  digitalWrite(trigpin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigpin, LOW);
+  duration = pulseIn(echopin, HIGH);
+  distance = (duration * 0.034) / 2;
+  Serial.print("Distance: ");
+  Serial.println(distance);
+  if (distance > 20) {
+    servo1.write(0);
+  } else if (distance <= 20) {
+    servo1.write(90);
+  }
+  delay(100);
+}`
+      },
+      {
+        id: 8,
+        short: "Exp 8: Ultimate Alarm",
+        title: "Experiment 8: Ultimate Alarm Detection & Motor Barrier System",
+        file: "exp8_ultimate_alarm.ino",
+        aim: "To build a complete security & automation system using an HC-SR04 Ultrasonic Sensor, External Red Alert LED, Active Piezo Buzzer, and SG90 Servo Motor.",
+        components: ["Arduino UNO", "HC-SR04 Ultrasonic Sensor", "SG90 Micro Servo Motor", "Red LED + 220Ω Resistor", "Piezo Buzzer", "Jumper Wires"],
+        connectionsTable: [
+          ["Arduino 5V (+)", "HC-SR04 VCC & SG90 VCC", "Shared 5V Power"],
+          ["Arduino GND (-)", "HC-SR04, Servo, LED (-) & Buzzer (-)", "Common Ground"],
+          ["Arduino D9", "HC-SR04 TRIG", "Ultrasonic Trigger"],
+          ["Arduino D10", "HC-SR04 ECHO", "Ultrasonic Echo"],
+          ["Arduino D3 (PWM)", "SG90 Signal (Orange)", "Barrier Servo Control"],
+          ["Arduino D8", "Red LED Anode (+) via 220Ω", "Visual Alarm Indicator"],
+          ["Arduino D11", "Piezo Buzzer (+)", "Audible Alarm Tone"]
+        ],
+        theory: "When an object enters within the 20 cm security zone, the Arduino triggers three synchronized responses: (1) rotates the SG90 servo motor to 90° to close the barrier, (2) drives the external Red LED on D8 HIGH for visual warning, and (3) sounds the piezo buzzer on D11 using tone(11, 1000). When clear (> 20 cm), the alarm stops and the barrier returns to 0°.",
+        formula: "d = (duration × 0.034) / 2   |   Alarm Trigger: distance <= 20 cm",
+        output: "Within 20 cm: Servo moves to 90°, Red LED glows bright red, and Buzzer beeps. Beyond 20 cm: Servo returns to 0°, LED OFF, Buzzer silent.",
+        hasUltrasonic: true,
+        hasServo: true,
+        hasBuzzer: true,
+        hasLed: true,
+        requiredWires: [
+          { from: "5V", to: "US_VCC", color: "#ef4444", label: "Connect Arduino 5V (+) to HC-SR04 VCC (+5V Power)" },
+          { from: "GND", to: "US_GND", color: "#1f2937", label: "Connect Arduino GND (-) to HC-SR04 GND (-)" },
+          { from: "D9", to: "US_TRIG", color: "#3b82f6", label: "Connect Arduino D9 to HC-SR04 TRIG" },
+          { from: "D10", to: "US_ECHO", color: "#eab308", label: "Connect Arduino D10 to HC-SR04 ECHO" },
+          { from: "D3", to: "SRV_SIG", color: "#f97316", label: "Connect Arduino D3 (PWM) to SG90 Servo Signal" },
+          { from: "5V", to: "SRV_VCC", color: "#ef4444", label: "Connect Arduino 5V (+) to SG90 Servo VCC (+)" },
+          { from: "GND", to: "SRV_GND", color: "#1f2937", label: "Connect Arduino GND (-) to SG90 Servo GND (-)" },
+          { from: "D8", to: "LED1_A", color: "#22c55e", label: "Connect Arduino D8 to Red Alert LED 220Ω Resistor (+ Anode)" },
+          { from: "GND", to: "LED1_C", color: "#1f2937", label: "Connect Arduino GND (-) to Red Alert LED (- Cathode)" },
+          { from: "D11", to: "BUZ_POS", color: "#a855f7", label: "Connect Arduino D11 to Piezo Buzzer (+ Positive)" },
+          { from: "GND", to: "BUZ_NEG", color: "#1f2937", label: "Connect Arduino GND (-) to Piezo Buzzer (- Negative)" }
+        ],
+        code: `#include <Servo.h>
+
+const int trigPin = 9;
+const int echoPin = 10;
+const int ledPin = 8;
+const int buzzerPin = 11;
+const int servoPin = 3;
+
+Servo barrierServo;
+long duration;
+int distance;
+
+void setup() {
+  pinMode(trigPin, OUTPUT);
+  pinMode(echoPin, INPUT);
+  pinMode(ledPin, OUTPUT);
+  pinMode(buzzerPin, OUTPUT);
+  barrierServo.attach(servoPin);
+  barrierServo.write(0);
+  Serial.begin(9600);
+}
+
+void loop() {
+  digitalWrite(trigPin, LOW);
+  delayMicroseconds(2);
+  digitalWrite(trigPin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+
+  duration = pulseIn(echoPin, HIGH);
+  distance = (duration * 0.034) / 2;
+
+  Serial.print("Distance: ");
+  Serial.print(distance);
+  Serial.println(" cm");
+
+  if (distance <= 20 && duration > 0) {
+    digitalWrite(ledPin, HIGH);
+    tone(buzzerPin, 1000);
+    barrierServo.write(90);
+  } else {
+    digitalWrite(ledPin, LOW);
+    noTone(buzzerPin);
+    barrierServo.write(0);
+  }
+  delay(150);
+}`
+      }
+    ];
+
+    // =========================================================
+    // GLOBAL STATE
+    // =========================================================
+    let currentExp = EXPERIMENTS[0];
+    let wires = []; // { from, to, color }
+    let selectedPin = null;
+    let wireColor = "#ef4444";
+    let simTimer = null;
+    let isRunning = false;
+    let obstacleCm = 30;
+    let pinCoords = {}; // id -> { x, y, side }
+
+    // Among Us drag-wiring state
+    let isDraggingWire = false;
+    let dragFromPin = null;
+    let dragCursor = { x: 0, y: 0 };
+    let snapTargetPin = null;
+    let dragColor = "#ef4444";
+    let soundMuted = false;
+    let audioCtx = null;
+
+    // Web Audio tactile snap / buzz effects
+    function ensureAudio() {
+      if (soundMuted) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playSnapSound(isCorrect) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      if (isCorrect) {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.08);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      } else {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(110, now + 0.14);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      }
+    }
+
+    function toggleMute() {
+      soundMuted = !soundMuted;
+      const btn = document.getElementById('btnMute');
+      if (btn) btn.textContent = soundMuted ? '🔇 Sound Off' : '🔊 Sound On';
+    }
+
+    // Wire color swatches
+    document.querySelectorAll('.color-swatch').forEach(sw => {
+      sw.addEventListener('click', () => {
+        document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active'));
+        sw.classList.add('active');
+        wireColor = sw.dataset.color;
+      });
+    });
+
+    // =========================================================
+    // INIT
+    // =========================================================
+    function init() {
+      const strip = document.getElementById('expStrip');
+      EXPERIMENTS.forEach(exp => {
+        const btn = document.createElement('button');
+        btn.className = 'exp-btn' + (exp.id === 1 ? ' active' : '');
+        btn.textContent = exp.short;
+        btn.onclick = () => selectExperiment(exp.id);
+        btn.id = `expBtn-${exp.id}`;
+        strip.appendChild(btn);
+      });
+      selectExperiment(1);
+    }
+
+    function selectExperiment(id) {
+      stopSimulation();
+      currentExp = EXPERIMENTS.find(e => e.id === id);
+      document.querySelectorAll('.exp-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(`expBtn-${id}`).classList.add('active');
+
+      wires = [];
+      selectedPin = null;
+
+      document.getElementById('codeEditor').value = currentExp.code;
+      document.getElementById('sketchFilename').textContent = currentExp.file;
+
+      const distBar = document.getElementById('distanceBar');
+      if (currentExp.hasUltrasonic) {
+        distBar.classList.add('visible');
+      } else {
+        distBar.classList.remove('visible');
+      }
+
+      renderManual();
+      renderCanvas();
+      updateWiringProgress();
+      setStatus(currentExp.requiredWires.length === 0 ? 'ok' : '', currentExp.requiredWires.length === 0 ? 'Ready (No Wires)' : 'Needs Wiring');
+      logSerial(`Loaded ${currentExp.title}`, 'info');
+    }
+
+    function resetCode() {
+      document.getElementById('codeEditor').value = currentExp.code;
+      showToast('Sketch reset to default', 'ok');
+    }
+
+    function switchTab(tab, el) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById(`tab-${tab}`).classList.add('active');
+    }
+
+    function toggleSidePanel() {
+      const pane = document.getElementById('sidePane');
+      if (pane) pane.classList.toggle('open');
+    }
+
+    // =========================================================
+    // LAB MANUAL RENDERER
+    // =========================================================
+    function renderManual() {
+      const m = document.getElementById('manualContent');
+      const rows = currentExp.connectionsTable.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+
+      let stepsHtml = '';
+      if (currentExp.requiredWires.length === 0) {
+        stepsHtml = `
+          <div class="step-item done">
+            <div class="step-num">✓</div>
+            <div class="step-text">No external wires needed! The onboard <strong>L</strong> LED is already internally connected to <code>D13</code>. Click <strong>▶ RUN SIMULATION</strong> to start.</div>
+          </div>`;
+      } else {
+        stepsHtml = currentExp.requiredWires.map((req, idx) => {
+          const isDone = wires.some(w => (w.from === req.from && w.to === req.to) || (w.from === req.to && w.to === req.from));
+          const isNext = !isDone && currentExp.requiredWires.slice(0, idx).every(prev =>
+            wires.some(w => (w.from === prev.from && w.to === prev.to) || (w.from === prev.to && w.to === prev.from))
+          );
+          return `
+            <div class="step-item ${isDone ? 'done' : (isNext ? 'active-step' : '')}" id="guideStep-${idx}">
+              <div class="step-num">${isDone ? '✓' : idx + 1}</div>
+              <div class="step-text">
+                <div class="step-pin-row">
+                  <span class="step-wire-badge" style="background:${req.color};"></span>
+                  <strong>FROM</strong> <code>${req.from}</code>
+                  <span class="step-arrow">→</span>
+                  <strong>TO</strong> <code>${req.to}</code>
+                </div>
+                <div style="color:var(--text-muted); font-size:11px;">${isDone ? 'Connected!' : (isNext ? '👉 Do this next: ' : '')}${req.label}</div>
+              </div>
+            </div>`;
+        }).join('');
+        stepsHtml += `
+          <div class="step-item" id="guideStep-run">
+            <div class="step-num">${currentExp.requiredWires.length + 1}</div>
+            <div class="step-text">Once all dots turn green, click <strong>▶ RUN SIMULATION</strong> to upload the sketch and observe the output.</div>
+          </div>`;
+      }
+
+      m.innerHTML = `
+        <h2>${currentExp.title}</h2>
+        <div class="manual-card">
+          <h3 style="margin-top:0;">Step-by-Step Connection Guide</h3>
+          <div class="step-list">${stepsHtml}</div>
+        </div>
+        <div class="manual-card">
+          <h3 style="margin-top:0;">Aim</h3>
+          <p>${currentExp.aim}</p>
+        </div>
+        <div class="manual-card">
+          <h3 style="margin-top:0;">Required Components</h3>
+          <ul style="padding-left:18px;">
+            ${currentExp.components.map(c => `<li>${c}</li>`).join('')}
+          </ul>
+        </div>
+        <div class="manual-card">
+          <h3 style="margin-top:0;">Pin Connections</h3>
+          <table class="manual-table">
+            <thead><tr><th>Arduino Pin</th><th>Component Pin</th><th>Purpose</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+        <div class="manual-card">
+          <h3 style="margin-top:0;">Working Principle &amp; Theory</h3>
+          <p>${currentExp.theory}</p>
+          ${currentExp.formula ? `<div class="formula-box">${currentExp.formula}</div>` : ''}
+        </div>
+        <div class="manual-card">
+          <h3 style="margin-top:0;">Expected Output &amp; Observations</h3>
+          <p>${currentExp.output}</p>
+        </div>
+      `;
+    }
+
+    // =========================================================
+    // SVG WORKBENCH RENDERER
+    // =========================================================
+    function renderCanvas() {
+      const svg = document.getElementById('labSvg');
+      pinCoords = {};
+
+      // Arduino UNO board pin layout (shifted left for more room)
+      const digitalPins = [
+        { id: 'D13', label: '13', y: 95 },
+        { id: 'D11', label: '11', y: 120 },
+        { id: 'D10', label: '10', y: 145 },
+        { id: 'D9',  label: '9',  y: 170 },
+        { id: 'D8',  label: '8',  y: 195 },
+        { id: 'D3',  label: '3',  y: 220 }
+      ];
+      const powerPins = [
+        { id: '5V',  label: '5V',  y: 265 },
+        { id: 'GND', label: 'GND', y: 290 }
+      ];
+
+      let html = `
+        <defs>
+          <filter id="glowRed" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="5" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glowGreen" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="5" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glowYellow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="5" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+
+        <!-- ARDUINO UNO BOARD (Shifted left by 27px) -->
+        <g id="arduinoBoard" transform="translate(-27, 0)">
+          <rect x="45" y="55" width="210" height="285" rx="14" fill="#007a87" stroke="#00a6b8" stroke-width="2"/>
+          <rect x="30" y="95" width="38" height="52" rx="4" fill="#cbd5e1" stroke="#64748b" stroke-width="1.5"/>
+          <text x="49" y="125" font-size="9" fill="#334155" font-weight="700" text-anchor="middle" transform="rotate(-90 49 125)">USB</text>
+
+          <rect x="35" y="255" width="34" height="44" rx="4" fill="#1e293b" stroke="#475569"/>
+          <rect x="175" y="72" width="18" height="18" rx="4" fill="#dc2626" stroke="#fff" stroke-width="1"/>
+          <text x="168" y="84" font-size="8" fill="#e2e8f0" text-anchor="end">RESET</text>
+
+          <!-- ATmega328P Chip -->
+          <rect x="95" y="185" width="52" height="115" rx="4" fill="#111827" stroke="#334155" stroke-width="1.5"/>
+          <text x="121" y="242" font-size="8" fill="#94a3b8" text-anchor="middle" font-family="monospace" transform="rotate(-90 121 242)">ATmega328P</text>
+
+          <!-- Branding -->
+          <text x="148" y="138" font-size="18" fill="#ffffff" font-weight="800" text-anchor="middle">ARDUINO</text>
+          <rect x="114" y="146" width="68" height="22" rx="4" fill="#fff"/>
+          <text x="148" y="162" font-size="13" fill="#007a87" font-weight="800" text-anchor="middle">UNO</text>
+
+          <!-- Power ON LED -->
+          <circle cx="96" cy="112" r="5" fill="#22c55e" filter="url(#glowGreen)"/>
+          <text x="106" y="115" font-size="9" fill="#dcfce7" font-weight="700">ON</text>
+
+          <!-- Built-in L LED (Pin 13) -->
+          <circle id="ledBuiltin" cx="192" cy="108" r="6" fill="#451a03" stroke="#92400e" stroke-width="1.5"/>
+          <text x="180" y="111" font-size="10" fill="#fff" font-weight="800" text-anchor="end">L</text>
+
+          <!-- Header strips -->
+          <rect x="234" y="82" width="16" height="152" rx="3" fill="#0f172a"/>
+          <rect x="234" y="252" width="16" height="52" rx="3" fill="#0f172a"/>
+        </g>
+      `;
+
+      // Render Arduino digital pins
+      digitalPins.forEach(p => {
+        pinCoords[p.id] = { x: 215, y: p.y };
+        html += `
+          <text x="201" y="${p.y + 4}" font-size="10.5" fill="#e2e8f0" font-weight="800" text-anchor="end" font-family="monospace">${p.label}</text>
+          <circle class="pin-hotspot" data-pin="${p.id}" cx="215" cy="${p.y}" r="8" fill="#fbbf24" stroke="#78350f" stroke-width="1.6" onpointerdown="onPinPointerDown(event, '${p.id}')" onclick="onPinClick('${p.id}')"/>
+        `;
+      });
+
+      // Render Arduino power pins
+      powerPins.forEach(p => {
+        pinCoords[p.id] = { x: 215, y: p.y };
+        const isPos = p.id === '5V';
+        const disp = isPos ? '5V' : 'GND';
+        const sign = isPos ? '+' : '-';
+        const badgeBg = isPos ? '#dc2626' : '#334155';
+        const badgeStroke = isPos ? '#fca5a5' : '#94a3b8';
+        html += `
+          <rect x="145" y="${p.y - 9}" width="18" height="18" rx="4" fill="${badgeBg}" stroke="${badgeStroke}" stroke-width="1.2"/>
+          <text x="154" y="${p.y + 5}" font-size="14" fill="#ffffff" font-weight="900" text-anchor="middle">${sign}</text>
+          <text x="201" y="${p.y + 4}" font-size="10.5" fill="${isPos ? '#fca5a5' : '#e2e8f0'}" font-weight="800" text-anchor="end" font-family="monospace">${disp}</text>
+          <circle class="pin-hotspot" data-pin="${p.id}" cx="215" cy="${p.y}" r="8" fill="${isPos ? '#ef4444' : '#334155'}" stroke="#fff" stroke-width="1.4" onpointerdown="onPinPointerDown(event, '${p.id}')" onclick="onPinClick('${p.id}')"/>
+        `;
+      });
+
+      // EXPERIMENT-SPECIFIC COMPONENTS
+      // Exp 2: Single Red LED + 220Ω resistor on mini breadboard
+      if (currentExp.id === 2) {
+        html += drawBreadboard(350, 145, 290, 155);
+        html += drawResistor(425, 210);
+        html += drawLed('led1Visual', 515, 210, '#ef4444', 'Red LED');
+        pinCoords['LED1_A'] = { x: 398, y: 210 };
+        pinCoords['LED1_C'] = { x: 515, y: 252 };
+        html += drawPinDot('LED1_A', 398, 210, '#22c55e', '220Ω (+)', -38);
+        html += drawPinDot('LED1_C', 515, 252, '#334155', 'GND (-)', 0, 22);
+      }
+
+      // Exp 3: Three LEDs (Green D8, Yellow D9, Red D10)
+      if (currentExp.id === 3) {
+        html += drawBreadboard(335, 105, 345, 210);
+        const leds = [
+          { id: 'led1Visual', pin: 'LED1_A', x: 410, color: '#22c55e', lbl: 'D8 G' },
+          { id: 'led2Visual', pin: 'LED2_A', x: 505, color: '#eab308', lbl: 'D9 Y' },
+          { id: 'led3Visual', pin: 'LED3_A', x: 600, color: '#ef4444', lbl: 'D10 R' }
+        ];
+        leds.forEach(l => {
+          html += drawLed(l.id, l.x, 178, l.color, l.lbl);
+          html += drawResistor(l.x - 16, 226, true);
+          pinCoords[l.pin] = { x: l.x, y: 262 };
+          html += drawPinDot(l.pin, l.x, 262, l.color, '+', 0, 21, true);
+        });
+        pinCoords['GND_RAIL'] = { x: 365, y: 138 };
+        html += drawPinDot('GND_RAIL', 365, 138, '#334155', 'GND (-)', 0, -14);
+      }
+
+      // HC-SR04 Ultrasonic Sensor (Exp 4, 5, 7) - LARGE & SHIFTED LEFT
+      if (currentExp.hasUltrasonic) {
+        const usX = 340;
+        const usY = 26;
+        html += `
+          <g id="hcsr04">
+            <rect x="${usX}" y="${usY}" width="240" height="118" rx="12" fill="#1d4ed8" stroke="#60a5fa" stroke-width="2.5"/>
+            <circle cx="${usX + 62}" cy="${usY + 58}" r="36" fill="#cbd5e1" stroke="#475569" stroke-width="4.5"/>
+            <circle cx="${usX + 62}" cy="${usY + 58}" r="22" fill="#1e293b"/>
+            <circle cx="${usX + 178}" cy="${usY + 58}" r="36" fill="#cbd5e1" stroke="#475569" stroke-width="4.5"/>
+            <circle cx="${usX + 178}" cy="${usY + 58}" r="22" fill="#1e293b"/>
+            <text x="${usX + 120}" y="${usY + 24}" font-size="16" fill="#ffffff" font-weight="900" text-anchor="middle">HC-SR04</text>
+            <text x="${usX + 62}" y="${usY + 108}" font-size="12" fill="#dbeafe" font-weight="800" text-anchor="middle">TRIG</text>
+            <text x="${usX + 178}" y="${usY + 108}" font-size="12" fill="#dbeafe" font-weight="800" text-anchor="middle">ECHO</text>
+            <!-- Sonar wave rings (hidden until running) -->
+            <circle id="sonar1" class="sonar-ring" cx="${usX + 178}" cy="${usY + 58}" r="28" fill="none" stroke="#38bdf8" stroke-width="2.5" style="display:none; transform-origin:${usX + 178}px ${usY + 58}px;"/>
+            <circle id="sonar2" class="sonar-ring" cx="${usX + 178}" cy="${usY + 58}" r="28" fill="none" stroke="#38bdf8" stroke-width="2.5" style="display:none; animation-delay:0.4s; transform-origin:${usX + 178}px ${usY + 58}px;"/>
+          </g>
+          <!-- Virtual Obstacle Block -->
+          <rect id="obstacleBlock" x="${625 + (obstacleCm / 100) * 235}" y="${usY + 6}" width="24" height="106" rx="6" fill="#f59e0b" stroke="#fef3c7" stroke-width="2"/>
+          <text id="obstacleLabel" x="${637 + (obstacleCm / 100) * 235}" y="${usY - 4}" font-size="13" fill="#fde68a" font-weight="800" text-anchor="middle">${obstacleCm}cm</text>
+        `;
+        const usPins = [
+          { id: 'US_VCC', x: usX + 42, c: '#ef4444', t: 'VCC (+)' },
+          { id: 'US_TRIG', x: usX + 94, c: '#3b82f6', t: 'TRIG' },
+          { id: 'US_ECHO', x: usX + 146, c: '#eab308', t: 'ECHO' },
+          { id: 'US_GND', x: usX + 198, c: '#334155', t: 'GND (-)' }
+        ];
+        usPins.forEach(p => {
+          pinCoords[p.id] = { x: p.x, y: usY + 142 };
+          html += `<line x1="${p.x}" y1="${usY + 118}" x2="${p.x}" y2="${usY + 142}" stroke="#94a3b8" stroke-width="3.5"/>`;
+          html += drawPinDot(p.id, p.x, usY + 142, p.c, p.t, 0, 22);
+        });
+      }
+
+      // Exp 5: Warning LED under Ultrasonic
+      if (currentExp.id === 5) {
+        html += drawBreadboard(340, 245, 290, 140);
+        html += drawResistor(410, 308);
+        html += drawLed('led1Visual', 505, 308, '#ef4444', 'Alert LED');
+        pinCoords['LED1_A'] = { x: 382, y: 308 };
+        pinCoords['LED1_C'] = { x: 505, y: 348 };
+        html += drawPinDot('LED1_A', 382, 308, '#22c55e', '220Ω (+)', 0, -20);
+        html += drawPinDot('LED1_C', 505, 348, '#334155', 'GND (-)', 0, 22);
+      }
+
+      // Exp 8: Ultimate Alarm — Alert LED + Piezo Buzzer positioned cleanly to the right of Servo
+      if (currentExp.id === 8) {
+        // Alert LED + 220Ω Resistor
+        html += `
+          <rect x="655" y="195" width="215" height="96" rx="10" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+          <text x="762" y="216" font-size="11" fill="#e2e8f0" font-weight="800" text-anchor="middle">ALARM LED (D8)</text>
+        `;
+        html += drawResistor(682, 248);
+        html += drawLed('led1Visual', 775, 248, '#ef4444', 'Alert LED');
+        pinCoords['LED1_A'] = { x: 672, y: 248 };
+        pinCoords['LED1_C'] = { x: 830, y: 248 };
+        html += drawPinDot('LED1_A', 672, 248, '#22c55e', '220Ω (+)', 0, -18);
+        html += drawPinDot('LED1_C', 830, 248, '#334155', 'GND (-)', 0, -18);
+
+        // Piezo Buzzer
+        html += `
+          <g id="buzzerGroup">
+            <rect x="655" y="310" width="215" height="118" rx="10" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+            <text x="762" y="330" font-size="11" fill="#e9d5ff" font-weight="800" text-anchor="middle">PIEZO BUZZER (D11)</text>
+            <circle id="buzzerBody" cx="762" cy="372" r="30" fill="#0f172a" stroke="#a855f7" stroke-width="3"/>
+            <circle cx="762" cy="372" r="10" fill="#334155" stroke="#94a3b8" stroke-width="1.5"/>
+            <circle id="buzzerRing" cx="762" cy="372" r="36" fill="none" stroke="#c084fc" stroke-width="3" style="display:none; transform-origin:762px 372px;" class="sonar-ring"/>
+          </g>
+        `;
+        pinCoords['BUZ_POS'] = { x: 710, y: 412 };
+        pinCoords['BUZ_NEG'] = { x: 814, y: 412 };
+        html += drawPinDot('BUZ_POS', 710, 412, '#a855f7', '+ (D11)', 0, 18);
+        html += drawPinDot('BUZ_NEG', 814, 412, '#334155', '- (GND)', 0, 18);
+      }
+
+      // SG90 Servo Motor (Exp 6, 7, 8) - LARGE & SHIFTED LEFT
+      if (currentExp.hasServo) {
+        const srvCenterX = 460;
+        const srvCenterY = (currentExp.id === 7 || currentExp.id === 8) ? 315 : 225;
+        const pinY = srvCenterY + 104;
+        html += `
+          <g id="sg90Servo">
+            <rect x="${srvCenterX - 72}" y="${srvCenterY - 46}" width="144" height="124" rx="12" fill="#2563eb" stroke="#60a5fa" stroke-width="2.5"/>
+            <rect x="${srvCenterX - 58}" y="${srvCenterY - 34}" width="116" height="62" rx="6" fill="#1d4ed8"/>
+            <text x="${srvCenterX}" y="${srvCenterY + 62}" font-size="12" fill="#ffffff" font-weight="900" text-anchor="middle">SG90 SERVO</text>
+            <text id="servoAngleText" x="${srvCenterX}" y="${srvCenterY - 56}" font-size="14" fill="#fde047" font-weight="900" text-anchor="middle">0°</text>
+            <g id="servoArm" class="servo-arm" style="transform-origin:${srvCenterX}px ${srvCenterY - 4}px; transform: rotate(-90deg);">
+              <rect x="${srvCenterX - 9}" y="${srvCenterY - 68}" width="18" height="76" rx="9" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+              <circle cx="${srvCenterX}" cy="${srvCenterY - 58}" r="3.5" fill="#475569"/>
+              <circle cx="${srvCenterX}" cy="${srvCenterY - 4}" r="14" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+              <circle cx="${srvCenterX}" cy="${srvCenterY - 4}" r="5" fill="#334155"/>
+            </g>
+          </g>
+        `;
+        const srvPins = [
+          { id: 'SRV_SIG', x: srvCenterX - 42, c: '#f97316', t: 'SIG' },
+          { id: 'SRV_VCC', x: srvCenterX,      c: '#ef4444', t: '5V (+)' },
+          { id: 'SRV_GND', x: srvCenterX + 42, c: '#334155', t: 'GND (-)' }
+        ];
+        srvPins.forEach(p => {
+          pinCoords[p.id] = { x: p.x, y: pinY };
+          html += `<line x1="${p.x}" y1="${srvCenterY + 78}" x2="${p.x}" y2="${pinY}" stroke="${p.c}" stroke-width="4"/>`;
+          html += drawPinDot(p.id, p.x, pinY, p.c, p.t, 0, 22);
+        });
+      }
+
+      // Wire Layer + Live Drag Layer + Spark FX Layer
+      html += `<g id="wireLayer"></g>`;
+      html += `<g id="dragLayer" style="pointer-events:none;"></g>`;
+      html += `<g id="fxLayer" style="pointer-events:none;"></g>`;
+      svg.innerHTML = html;
+      redrawWires();
+      updateWiringProgress();
+    }
+
+    function drawBreadboard(x, y, w, h) {
+      return `
+        <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+        <line x1="${x+12}" y1="${y+16}" x2="${x+w-12}" y2="${y+16}" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="6,3"/>
+        <line x1="${x+12}" y1="${y+h-16}" x2="${x+w-12}" y2="${y+h-16}" stroke="#3b82f6" stroke-width="1.5" stroke-dasharray="6,3"/>
+      `;
+    }
+
+    function drawResistor(x, y, vertical = false) {
+      if (vertical) {
+        return `<rect x="${x+10}" y="${y-10}" width="12" height="28" rx="3" fill="#d6b48c" stroke="#78350f" stroke-width="1"/>
+                <line x1="${x+10}" y1="${y-2}" x2="${x+22}" y2="${y-2}" stroke="#dc2626" stroke-width="2"/>
+                <line x1="${x+10}" y1="${y+4}" x2="${x+22}" y2="${y+4}" stroke="#dc2626" stroke-width="2"/>
+                <line x1="${x+10}" y1="${y+10}" x2="${x+22}" y2="${y+10}" stroke="#92400e" stroke-width="2"/>`;
+      }
+      return `<rect x="${x}" y="${y-6}" width="32" height="12" rx="3" fill="#d6b48c" stroke="#78350f" stroke-width="1"/>
+              <line x1="${x+8}" y1="${y-6}" x2="${x+8}" y2="${y+6}" stroke="#dc2626" stroke-width="2"/>
+              <line x1="${x+15}" y1="${y-6}" x2="${x+15}" y2="${y+6}" stroke="#dc2626" stroke-width="2"/>
+              <line x1="${x+22}" y1="${y-6}" x2="${x+22}" y2="${y+6}" stroke="#92400e" stroke-width="2"/>
+              <text x="${x+16}" y="${y-10}" font-size="8" fill="#334155" font-weight="700" text-anchor="middle">220Ω</text>`;
+    }
+
+    function drawLed(id, x, y, color, label) {
+      return `
+        <g>
+          <circle id="${id}" cx="${x}" cy="${y}" r="14" fill="#1e293b" stroke="${color}" stroke-width="2.5" data-color="${color}"/>
+          <circle cx="${x-4}" cy="${y-4}" r="3" fill="rgba(255,255,255,0.28)"/>
+          <text x="${x}" y="${y-22}" font-size="10" fill="#0f172a" font-weight="800" text-anchor="middle">${label}</text>
+          <!-- Bold high-contrast + (Anode) badge -->
+          <circle cx="${x-26}" cy="${y}" r="9.5" fill="#16a34a" stroke="#ffffff" stroke-width="1.5"/>
+          <text x="${x-26}" y="${y+5}" font-size="15" fill="#ffffff" font-weight="900" text-anchor="middle">+</text>
+          <!-- Bold high-contrast - (Cathode) badge -->
+          <circle cx="${x+26}" cy="${y}" r="9.5" fill="#334155" stroke="#ffffff" stroke-width="1.5"/>
+          <text x="${x+26}" y="${y+4.5}" font-size="16" fill="#ffffff" font-weight="900" text-anchor="middle">-</text>
+        </g>
+      `;
+    }
+
+    function drawPinDot(id, x, y, color, label, dx = 0, dy = 0, isSignBadge = false) {
+      if (isSignBadge && (label === '+' || label === '-')) {
+        const bg = label === '+' ? '#16a34a' : '#334155';
+        return `
+          <circle class="pin-hotspot" data-pin="${id}" cx="${x}" cy="${y}" r="7.5" fill="${color}" stroke="#fff" stroke-width="1.5" onpointerdown="onPinPointerDown(event, '${id}')" onclick="onPinClick('${id}')"/>
+          <circle cx="${x + dx}" cy="${y + dy}" r="9" fill="${bg}" stroke="#fff" stroke-width="1.3"/>
+          <text x="${x + dx}" y="${y + dy + 4.5}" font-size="14" fill="#ffffff" font-weight="900" text-anchor="middle">${label}</text>
+        `;
+      }
+      return `
+        <circle class="pin-hotspot" data-pin="${id}" cx="${x}" cy="${y}" r="7.5" fill="${color}" stroke="#fff" stroke-width="1.5" onpointerdown="onPinPointerDown(event, '${id}')" onclick="onPinClick('${pId = id}')"/>
+        <text x="${x + dx}" y="${y + dy}" font-size="10.5" fill="#0f172a" stroke="#e2e8f0" stroke-width="2.5" paint-order="stroke" font-weight="800" text-anchor="middle">${label}</text>
+      `;
+    }
+
+    function drawPinDot(id, x, y, color, label, dx = 0, dy = 0) {
+      return `
+        <circle class="pin-hotspot" data-pin="${id}" cx="${x}" cy="${y}" r="7.5" fill="${color}" stroke="#fff" stroke-width="1.5" onpointerdown="onPinPointerDown(event, '${id}')" onclick="onPinClick('${id}')"/>
+        <text x="${x + dx}" y="${y + dy}" font-size="9" fill="#e2e8f0" font-weight="700" text-anchor="middle">${label}</text>
+      `;
+    }
+
+    // =========================================================
+    // AMONG US-STYLE DRAG-AND-DROP WIRING LOGIC
+    // =========================================================
+    function svgPointFromEvent(e) {
+      const svg = document.getElementById('labSvg');
+      const pt = svg.createSVGPoint();
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      const ctm = svg.getScreenCTM();
+      if (!ctm) return { x: 0, y: 0 };
+      const res = pt.matrixTransform(ctm.inverse());
+      return { x: res.x, y: res.y };
+    }
+
+    function getSuggestedWireColor(pinId) {
+      const match = currentExp.requiredWires.find(w => w.from === pinId || w.to === pinId);
+      return match ? match.color : wireColor;
+    }
+
+    function isCorrectPair(a, b) {
+      return currentExp.requiredWires.some(req =>
+        (req.from === a && req.to === b) || (req.from === b && req.to === a)
+      );
+    }
+
+    function spawnSpark(x, y, color) {
+      const fx = document.getElementById('fxLayer');
+      if (!fx) return;
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.innerHTML = `<circle class="spark-ring" cx="${x}" cy="${y}" r="10" fill="none" stroke="${color}" stroke-width="3.5"/>`;
+      fx.appendChild(g);
+      setTimeout(() => { if (g.parentNode) g.parentNode.removeChild(g); }, 450);
+    }
+
+    function computeWirePath(a, b) {
+      const dx = b.x - a.x;
+      const mx = (a.x + b.x) / 2;
+      const sag = Math.min(72, Math.max(18, Math.abs(dx) * 0.34));
+      return {
+        d: `M ${a.x} ${a.y} C ${mx} ${a.y - sag * 0.45}, ${mx} ${b.y + sag * 0.65}, ${b.x} ${b.y}`,
+        midX: mx,
+        midY: (a.y + b.y) / 2 + sag * 0.08
+      };
+    }
+
+    function renderDragWire() {
+      const layer = document.getElementById('dragLayer');
+      if (!layer) return;
+      if (!isDraggingWire || !dragFromPin || !pinCoords[dragFromPin]) {
+        layer.innerHTML = '';
+        return;
+      }
+      const a = pinCoords[dragFromPin];
+      const b = snapTargetPin && pinCoords[snapTargetPin] ? pinCoords[snapTargetPin] : dragCursor;
+      const { d } = computeWirePath(a, b);
+      layer.innerHTML = `
+        <path class="wire-shadow" d="${d}"/>
+        <path class="wire-path" d="${d}" stroke="${dragColor}"/>
+        <path class="wire-highlight" d="${d}"/>
+        <!-- Copper/Gold terminal plug on dragging end -->
+        <circle cx="${b.x}" cy="${b.y}" r="7.5" fill="#fbbf24" stroke="#78350f" stroke-width="2"/>
+        <circle cx="${b.x}" cy="${b.y}" r="3" fill="#fef3c7"/>
+      `;
+    }
+
+    function onPinPointerDown(e, pinId) {
+      e.stopPropagation();
+      isDraggingWire = true;
+      dragFromPin = pinId;
+      dragColor = getSuggestedWireColor(pinId);
+      dragCursor = svgPointFromEvent(e);
+      snapTargetPin = null;
+      highlightPin(pinId, true);
+      renderDragWire();
+      window.addEventListener('pointermove', onWindowPointerMove);
+      window.addEventListener('pointerup', onWindowPointerUp);
+    }
+
+    function onWindowPointerMove(e) {
+      if (!isDraggingWire) return;
+      dragCursor = svgPointFromEvent(e);
+
+      // Magnetic snap check within 28 SVG units
+      let closest = null;
+      let minDist = 28;
+      Object.entries(pinCoords).forEach(([id, pt]) => {
+        if (id === dragFromPin) return;
+        const dist = Math.hypot(pt.x - dragCursor.x, pt.y - dragCursor.y);
+        if (dist < minDist) {
+          minDist = dist;
+          closest = id;
+        }
+      });
+
+      if (snapTargetPin !== closest) {
+        document.querySelectorAll('.pin-snap-target').forEach(el => el.classList.remove('pin-snap-target'));
+        snapTargetPin = closest;
+        if (snapTargetPin) {
+          const el = document.querySelector(`[data-pin="${snapTargetPin}"]`);
+          if (el) el.classList.add('pin-snap-target');
+        }
+      }
+      renderDragWire();
+    }
+
+    function onWindowPointerUp() {
+      if (!isDraggingWire) return;
+      window.removeEventListener('pointermove', onWindowPointerMove);
+      window.removeEventListener('pointerup', onWindowPointerUp);
+      document.querySelectorAll('.pin-snap-target').forEach(el => el.classList.remove('pin-snap-target'));
+
+      if (dragFromPin && snapTargetPin) {
+        commitWireConnection(dragFromPin, snapTargetPin, dragColor);
+        selectedPin = null;
+      }
+
+      if (dragFromPin) highlightPin(dragFromPin, false);
+      isDraggingWire = false;
+      dragFromPin = null;
+      snapTargetPin = null;
+      renderDragWire();
+    }
+
+    function commitWireConnection(fromPin, toPin, color) {
+      const exists = wires.some(w => (w.from === fromPin && w.to === toPin) || (w.from === toPin && w.to === fromPin));
+      if (exists) return;
+
+      const correct = isCorrectPair(fromPin, toPin);
+      wires.push({ from: fromPin, to: toPin, color });
+      playSnapSound(correct);
+
+      const pt = pinCoords[toPin];
+      if (pt) spawnSpark(pt.x, pt.y, correct ? '#4ade80' : '#ef4444');
+
+      if (correct) {
+        logSerial(`Snapped ${fromPin} ↔ ${toPin} [OK]`, 'ok');
+      } else {
+        logSerial(`Wrong wire: ${fromPin} ↔ ${toPin} (click wire to unplug)`, 'err');
+        const wrap = document.getElementById('svgWrap');
+        if (wrap) {
+          wrap.classList.remove('shake-wrong');
+          void wrap.offsetWidth;
+          wrap.classList.add('shake-wrong');
+        }
+      }
+      redrawWires();
+      updateWiringProgress();
+    }
+
+    function onPinClick(pinId) {
+      if (isDraggingWire) return;
+      if (!selectedPin) {
+        selectedPin = pinId;
+        highlightPin(pinId, true);
+        document.getElementById('wireHint').textContent = `Selected ${pinId}. Now click or drag to the destination pin...`;
+        return;
+      }
+      if (selectedPin === pinId) {
+        highlightPin(selectedPin, false);
+        selectedPin = null;
+        document.getElementById('wireHint').textContent = 'Wire cancelled. Drag from a pin terminal to start a connection.';
+        return;
+      }
+      commitWireConnection(selectedPin, pinId, getSuggestedWireColor(selectedPin));
+      highlightPin(selectedPin, false);
+      selectedPin = null;
+      document.getElementById('wireHint').textContent = 'Drag from any pin terminal to pull out an insulated wire & snap it into the matching socket! (Click a wire to unplug)';
+    }
+
+    function highlightPin(pinId, on) {
+      const el = document.querySelector(`[data-pin="${pinId}"]`);
+      if (el) el.classList.toggle('pin-selected', on);
+    }
+
+    function updateWiringProgress() {
+      const total = currentExp.requiredWires.length;
+      const connectedCount = currentExp.requiredWires.filter(req =>
+        wires.some(w => (w.from === req.from && w.to === req.to) || (w.from === req.to && w.to === req.from))
+      ).length;
+
+      const textEl = document.getElementById('wiringCountText');
+      const dotsEl = document.getElementById('wiringDots');
+      const pillEl = document.getElementById('circuitReadyPill');
+
+      if (textEl) textEl.textContent = `${connectedCount} / ${total} WIRES CONNECTED`;
+      if (dotsEl) {
+        dotsEl.innerHTML = currentExp.requiredWires.map(req => {
+          const ok = wires.some(w => (w.from === req.from && w.to === req.to) || (w.from === req.to && w.to === req.from));
+          return `<span class="wiring-dot ${ok ? 'connected' : ''}" title="${req.label}"></span>`;
+        }).join('');
+      }
+
+      const undoBtn = document.getElementById('btnUndo');
+      if (undoBtn) undoBtn.disabled = wires.length === 0;
+
+      const ready = connectedCount === total;
+      if (pillEl) pillEl.style.display = ready ? 'inline-flex' : 'none';
+      if (ready && !isRunning) {
+        setStatus('ok', total === 0 ? 'Ready (No Wires)' : 'Circuit Ready!');
+      }
+
+      // Live-update Step-by-Step guide checkmarks & active-step highlight
+      const hintEl = document.getElementById('wireHint');
+      let nextStep = null;
+      currentExp.requiredWires.forEach((req, idx) => {
+        const ok = wires.some(w => (w.from === req.from && w.to === req.to) || (w.from === req.to && w.to === req.from));
+        const stepEl = document.getElementById(`guideStep-${idx}`);
+        const isNext = !ok && !nextStep;
+        if (stepEl) {
+          stepEl.classList.toggle('done', ok);
+          stepEl.classList.toggle('active-step', isNext);
+          const numEl = stepEl.querySelector('.step-num');
+          if (numEl) numEl.textContent = ok ? '✓' : String(idx + 1);
+        }
+        if (isNext) nextStep = { num: idx + 1, req };
+      });
+      if (hintEl && !selectedPin) {
+        if (total === 0) {
+          hintEl.textContent = 'No wiring required! Click ▶ RUN SIMULATION to begin.';
+        } else if (nextStep) {
+          hintEl.textContent = `Step ${nextStep.num}/${total}: Drag from ${nextStep.req.from} → ${nextStep.req.to} (${nextStep.req.label})`;
+        } else {
+          hintEl.textContent = 'All wires connected! Click ▶ RUN SIMULATION to test your circuit.';
+        }
+      }
+
+      // Highlight pin terminal sockets green/red based on active wires
+      document.querySelectorAll('.pin-hotspot').forEach(el => {
+        el.classList.remove('pin-correct', 'pin-wrong');
+      });
+      wires.forEach(w => {
+        const cls = isCorrectPair(w.from, w.to) ? 'pin-correct' : 'pin-wrong';
+        const elA = document.querySelector(`[data-pin="${w.from}"]`);
+        const elB = document.querySelector(`[data-pin="${w.to}"]`);
+        if (elA) elA.classList.add(cls);
+        if (elB) elB.classList.add(cls);
+      });
+    }
+
+    function redrawWires() {
+      const layer = document.getElementById('wireLayer');
+      if (!layer) return;
+      layer.innerHTML = wires.map((w, idx) => {
+        const a = pinCoords[w.from];
+        const b = pinCoords[w.to];
+        if (!a || !b) return '';
+        const { d, midX, midY } = computeWirePath(a, b);
+        const correct = isCorrectPair(w.from, w.to);
+        return `
+          <g class="wire-group" onclick="removeWire(${idx})" oncontextmenu="event.preventDefault(); removeWire(${idx});">
+            <title>${w.from} ↔ ${w.to} (${correct ? 'Correct' : 'Wrong'} — click to unplug)</title>
+            <path class="wire-shadow" d="${d}"/>
+            <path class="wire-path" d="${d}" stroke="${w.color}"/>
+            <path class="wire-highlight" d="${d}"/>
+            <circle cx="${a.x}" cy="${a.y}" r="4.5" fill="#fbbf24" stroke="#78350f" stroke-width="1"/>
+            <circle cx="${b.x}" cy="${b.y}" r="4.5" fill="#fbbf24" stroke="#78350f" stroke-width="1"/>
+            <g class="wire-unplug" transform="translate(${midX}, ${midY})">
+              <circle r="9" fill="#0f172a" stroke="${correct ? '#22c55e' : '#ef4444'}" stroke-width="2"/>
+              <text y="3.5" font-size="11" fill="#fff" font-weight="800" text-anchor="middle">×</text>
+            </g>
+          </g>
+        `;
+      }).join('');
+    }
+
+    function removeWire(idx) {
+      const w = wires[idx];
+      wires.splice(idx, 1);
+      playSnapSound(false);
+      logSerial(`Unplugged wire ${w.from} ↔ ${w.to}`, 'warn');
+      redrawWires();
+      updateWiringProgress();
+    }
+
+    function undoWire() {
+      if (wires.length === 0) {
+        showToast('Nothing to undo', 'err');
+        return;
+      }
+      const last = wires.pop();
+      playSnapSound(false);
+      logSerial(`Undid wire ${last.from} ↔ ${last.to}`, 'warn');
+      redrawWires();
+      updateWiringProgress();
+    }
+
+    function clearWires() {
+      stopSimulation();
+      wires = [];
+      redrawWires();
+      updateWiringProgress();
+      logSerial('All jumper wires cleared.', 'warn');
+    }
+
+    function autoWire() {
+      wires = currentExp.requiredWires.map(w => ({ from: w.from, to: w.to, color: w.color }));
+      redrawWires();
+      updateWiringProgress();
+      playSnapSound(true);
+      setStatus('ok', 'Wiring Valid');
+      showToast('Auto-wired successfully!', 'ok');
+      logSerial(`Auto-wired ${currentExp.title} (${wires.length} connections).`, 'ok');
+    }
+
+    function validateWiring() {
+      const missing = [];
+      currentExp.requiredWires.forEach(req => {
+        const ok = wires.some(w =>
+          (w.from === req.from && w.to === req.to) ||
+          (w.from === req.to && w.to === req.from)
+        );
+        if (!ok) missing.push(req.label);
+      });
+      return missing;
+    }
+
+    function onDistanceChange(val) {
+      obstacleCm = Number(val);
+      document.getElementById('distanceReadout').textContent = `${obstacleCm} cm`;
+      const block = document.getElementById('obstacleBlock');
+      const label = document.getElementById('obstacleLabel');
+      if (block) {
+        const xPos = 625 + (obstacleCm / 100) * 235;
+        block.setAttribute('x', xPos);
+        if (label) {
+          label.setAttribute('x', xPos + 12);
+          label.textContent = `${obstacleCm}cm`;
+        }
+      }
+    }
+
+    // =========================================================
+    // SMART CODE PARSER & LIVE SIMULATION ENGINE
+    // =========================================================
+    function parseSketch() {
+      const code = document.getElementById('codeEditor').value;
+      const delays = [...code.matchAll(/delay\s*\(\s*(\d+)\s*\)/g)].map(m => Number(m[1]));
+      const threshMatch = code.match(/distance\s*(<=|<|>|>=)\s*(\d+)/);
+      const servoAngles = [...code.matchAll(/write\s*\(\s*(\d+)\s*\)/g)].map(m => Number(m[1]));
+      return {
+        delays: delays.length ? delays : [1000],
+        threshold: threshMatch ? Number(threshMatch[2]) : (currentExp.id === 5 ? 10 : 20),
+        servoAngles: servoAngles.length ? servoAngles : [0, 90, 180]
+      };
+    }
+
+    function setLedState(elId, on, color = '#ef4444', glowId = 'glowRed') {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      if (on) {
+        el.setAttribute('fill', color);
+        el.setAttribute('filter', `url(#${glowId})`);
+      } else {
+        el.setAttribute('fill', '#1e293b');
+        el.removeAttribute('filter');
+      }
+    }
+
+    function setServoAngle(angle) {
+      const arm = document.getElementById('servoArm');
+      const txt = document.getElementById('servoAngleText');
+      if (arm) arm.style.transform = `rotate(${angle - 90}deg)`;
+      if (txt) txt.textContent = `${angle}°`;
+    }
+
+    function toggleSonar(on) {
+      const s1 = document.getElementById('sonar1');
+      const s2 = document.getElementById('sonar2');
+      if (s1) s1.style.display = on ? 'block' : 'none';
+      if (s2) s2.style.display = on ? 'block' : 'none';
+    }
+
+    function setBuzzerState(on) {
+      const body = document.getElementById('buzzerBody');
+      const ring = document.getElementById('buzzerRing');
+      if (body) body.setAttribute('fill', on ? '#7e22ce' : '#0f172a');
+      if (ring) ring.style.display = on ? 'block' : 'none';
+    }
+
+    function playBuzzerBeep() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(1000, now);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.13);
+    }
+
+    function startSimulation() {
+      stopSimulation();
+      isRunning = true;
+      const cfg = parseSketch();
+      setStatus('running', 'Simulating...');
+      document.getElementById('btnRun').style.display = 'none';
+      document.getElementById('btnStop').style.display = 'inline-flex';
+      const btnRunFab = document.getElementById('btnRunFab');
+      const btnStopFab = document.getElementById('btnStopFab');
+      if (btnRunFab) btnRunFab.style.display = 'none';
+      if (btnStopFab) btnStopFab.style.display = 'inline-flex';
+      logSerial(`Sketch uploaded: ${currentExp.file}. Simulation started.`, 'ok');
+
+      if (currentExp.hasUltrasonic) toggleSonar(true);
+
+      let step = 0;
+
+      // Exp 1: Built-in LED Blink
+      if (currentExp.id === 1) {
+        const d1 = cfg.delays[0] || 1000;
+        const d2 = cfg.delays[1] || d1;
+        const runStep = () => {
+          if (!isRunning) return;
+          const on = step % 2 === 0;
+          setLedState('ledBuiltin', on, '#f59e0b', 'glowYellow');
+          step++;
+          simTimer = setTimeout(runStep, on ? d1 : d2);
+        };
+        runStep();
+      }
+
+      // Exp 2: External LED (D11)
+      else if (currentExp.id === 2) {
+        const d1 = cfg.delays[0] || 1500;
+        const d2 = cfg.delays[1] || d1;
+        const runStep = () => {
+          if (!isRunning) return;
+          const on = step % 2 === 0;
+          setLedState('led1Visual', on, '#ef4444', 'glowRed');
+          step++;
+          simTimer = setTimeout(runStep, on ? d1 : d2);
+        };
+        runStep();
+      }
+
+      // Exp 3: 3 LEDs Sequential (D8, D9, D10)
+      else if (currentExp.id === 3) {
+        const d = cfg.delays[0] || 500;
+        const runStep = () => {
+          if (!isRunning) return;
+          const active = step % 3;
+          setLedState('led1Visual', active === 0, '#22c55e', 'glowGreen');
+          setLedState('led2Visual', active === 1, '#eab308', 'glowYellow');
+          setLedState('led3Visual', active === 2, '#ef4444', 'glowRed');
+          step++;
+          simTimer = setTimeout(runStep, d);
+        };
+        runStep();
+      }
+
+      // Exp 4: Ultrasonic Distance
+      else if (currentExp.id === 4) {
+        const d = cfg.delays[0] || 500;
+        simTimer = setInterval(() => {
+          logSerial(`Distance: ${obstacleCm} cm`);
+        }, Math.max(100, d));
+      }
+
+      // Exp 5: Ultrasonic + Warning LED
+      else if (currentExp.id === 5) {
+        const d = cfg.delays[0] || 200;
+        const thresh = cfg.threshold;
+        simTimer = setInterval(() => {
+          const alertOn = obstacleCm <= thresh;
+          setLedState('led1Visual', alertOn, '#ef4444', 'glowRed');
+          logSerial(`Distance: ${obstacleCm} cm ${alertOn ? '[ALERT: LED ON]' : ''}`, alertOn ? 'warn' : '');
+        }, Math.max(100, d));
+      }
+
+      // Exp 6: Servo Sweep
+      else if (currentExp.id === 6) {
+        const angles = cfg.servoAngles.length ? cfg.servoAngles : [0, 90, 180];
+        const d = cfg.delays[0] || 1000;
+        const runStep = () => {
+          if (!isRunning) return;
+          const a = angles[step % angles.length];
+          setServoAngle(a);
+          logSerial(`Servo -> ${a}°`, 'info');
+          step++;
+          simTimer = setTimeout(runStep, Math.max(150, d));
+        };
+        runStep();
+      }
+
+      // Exp 7: Ultrasonic + Servo Automated Barrier
+      else if (currentExp.id === 7) {
+        const d = cfg.delays[0] || 100;
+        const thresh = cfg.threshold;
+        simTimer = setInterval(() => {
+          const close = obstacleCm <= thresh;
+          const targetAngle = close ? 90 : 0;
+          setServoAngle(targetAngle);
+          logSerial(`Distance: ${obstacleCm} cm | Servo: ${targetAngle}°`, close ? 'warn' : '');
+        }, Math.max(120, d));
+      }
+
+      // Exp 8: Ultimate Alarm Detection & Motor Barrier System
+      else if (currentExp.id === 8) {
+        const d = cfg.delays[0] || 150;
+        const thresh = cfg.threshold;
+        simTimer = setInterval(() => {
+          const alarm = obstacleCm <= thresh;
+          const targetAngle = alarm ? 90 : 0;
+          setLedState('led1Visual', alarm, '#ef4444', 'glowRed');
+          setBuzzerState(alarm);
+          setServoAngle(targetAngle);
+          if (alarm) playBuzzerBeep();
+          logSerial(
+            `Distance: ${obstacleCm} cm | Servo: ${targetAngle}° | LED: ${alarm ? 'ON' : 'OFF'} | Buzzer: ${alarm ? 'ALARM' : 'OFF'}`,
+            alarm ? 'err' : ''
+          );
+        }, Math.max(180, d));
+      }
+    }
+
+    function stopSimulation() {
+      if (simTimer) {
+        clearTimeout(simTimer);
+        clearInterval(simTimer);
+        simTimer = null;
+      }
+      isRunning = false;
+      setLedState('ledBuiltin', false);
+      setLedState('led1Visual', false);
+      setLedState('led2Visual', false);
+      setLedState('led3Visual', false);
+      setBuzzerState(false);
+      toggleSonar(false);
+      document.getElementById('btnRun').style.display = 'inline-flex';
+      document.getElementById('btnStop').style.display = 'none';
+      const btnRunFab = document.getElementById('btnRunFab');
+      const btnStopFab = document.getElementById('btnStopFab');
+      if (btnRunFab) btnRunFab.style.display = 'inline-flex';
+      if (btnStopFab) btnStopFab.style.display = 'none';
+      if (currentExp) {
+        const ok = validateWiring().length === 0;
+        setStatus(ok ? 'ok' : '', ok ? 'Stopped (Ready)' : 'Needs Wiring');
+      }
+    }
+
+    // =========================================================
+    // UI HELPERS
+    // =========================================================
+    function setStatus(type, text) {
+      const badge = document.getElementById('statusBadge');
+      badge.className = 'badge' + (type ? ` ${type}` : '');
+      document.getElementById('statusText').textContent = text;
+    }
+
+    function logSerial(msg, cls = '') {
+      const box = document.getElementById('serialLog');
+      const now = new Date().toLocaleTimeString('en-GB', { hour12: false });
+      const line = document.createElement('div');
+      line.className = 'log-line';
+      line.innerHTML = `<span class="log-time">[${now}]</span><span class="${cls ? 'log-' + cls : ''}">${msg}</span>`;
+      box.appendChild(line);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function clearSerial() {
+      document.getElementById('serialLog').innerHTML = '';
+    }
+
+    let toastTimer = null;
+    function showToast(msg, type = '') {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `toast show ${type}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { t.className = 'toast'; }, 2800);
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+        if (activeTag !== 'textarea' && activeTag !== 'input') {
+          e.preventDefault();
+          undoWire();
+        }
+      }
+    });
+  </script>
+</body>
+</html>
